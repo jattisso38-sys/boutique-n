@@ -249,13 +249,92 @@ def main(page: ft.Page):
                        ft.TextButton("VIDER LE PANIER", on_click=lambda _: (panier.clear(), rafraichir_panier()))], expand=1)], expand=True))
         rafraichir_rayons()
 
-    def vue_accueil():
-        page.clean(); page.appbar = None
-        page.vertical_alignment = "center"; page.horizontal_alignment = "center"
-        page.add(ft.Text("DEUS EST", size=50, weight="bold", color="blue"),
-                 ft.FilledButton("INTERFACE VENDEUR", width=350, height=50, on_click=charger_boutique),
-                 ft.FilledButton("PANNEAU ADMIN", width=350, height=50, bgcolor="bluegrey", on_click=charger_admin))
+       def vue_accueil():
+        page.clean()
+        page.vertical_alignment = "start"
+        page.horizontal_alignment = "stretch"
+        
+        list_prod = ft.ListView(expand=True, spacing=10)
+        col_panier = ft.Column(scroll="always")
+        txt_total = ft.Text("TOTAL: 0 FCFA", size=20, weight="bold")
+        
+        # --- LOGIQUE DE RECHERCHE ---
+        def filtrer_produits(e):
+            critere = search_field.value.lower()
+            list_prod.controls.clear()
+            for p in charger_produits_db():
+                if critere in p['nom'].lower():
+                    list_prod.controls.append(
+                        ft.ListTile(
+                            title=ft.Text(p['nom']),
+                            subtitle=ft.Text(f"{p['prix']} F | Stock: {p['quantite']}"),
+                            trailing=ft.ElevatedButton("Ajouter", on_click=lambda _, prod=p: ajouter_au_panier(prod))
+                        )
+                    )
+            page.update()
+
+        def ajouter_au_panier(p):
+            panier.append(p)
+            rafraichir_panier()
+            page.snack_bar = ft.SnackBar(ft.Text(f"{p['nom']} ajouté !"), duration=1000)
+            page.snack_bar.open = True
+            page.update()
+
+        # Barre de recherche (l'élément visuel)
+        search_field = ft.TextField(
+            label="Rechercher un produit...",
+            prefix_icon=ft.icons.SEARCH,
+            on_change=filtrer_produits, # Se déclenche à chaque lettre tapée
+            expand=True
+        )
+
+        def rafraichir_panier():
+            col_panier.controls.clear()
+            total = sum(float(p['prix']) for p in panier)
+            for i, item in enumerate(panier):
+                col_panier.controls.append(ft.ListTile(
+                    title=ft.Text(item['nom']), 
+                    subtitle=ft.Text(f"{item['prix']} F"),
+                    trailing=ft.IconButton(ft.icons.DELETE_OUTLINE, on_click=lambda _, idx=i: retirer(idx))
+                ))
+            txt_total.value = f"TOTAL: {total} FCFA"
+            page.update()
+
+        def retirer(idx):
+            panier.pop(idx)
+            rafraichir_panier()
+
+        def encaisser(e):
+            if not panier: return
+            total = sum(float(p['prix']) for p in panier)
+            if enregistrer_vente_db(total):
+                generer_ticket_pdf(panier, total)
+                panier.clear()
+                vue_accueil()
+
+        # Premier chargement de la liste
+        filtrer_produits(None)
+
+        page.appbar = ft.AppBar(
+            title=ft.Text("DEUS EST - VENTE"), 
+            actions=[ft.IconButton(ft.icons.PERSON, on_click=vue_login_admin)]
+        )
+        
+        page.add(
+            ft.Row([search_field]), # On place la barre de recherche tout en haut
+            ft.Row([
+                ft.Container(content=list_prod, expand=2),
+                ft.VerticalDivider(),
+                ft.Container(content=ft.Column([
+                    ft.Text("PANIER", size=20, weight="bold"), 
+                    col_panier, 
+                    txt_total, 
+                    ft.FilledButton("ENCAISSER", on_click=encaisser, width=300)
+                ]), expand=1)
+            ], expand=True)
+        )
         page.update()
+
 
     vue_accueil()
 # C'est cette ligne qui permet de transformer en appli sans erreur
