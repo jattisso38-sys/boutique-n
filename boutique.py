@@ -58,7 +58,6 @@ def main(page: ft.Page):
             c.drawRightString(largeur - 10, y, f"{total_vente} FCFA")
             
             c.save()
-            os.startfile(nom_fichier)
         except Exception as e:
             print(f"Erreur PDF: {e}")
 
